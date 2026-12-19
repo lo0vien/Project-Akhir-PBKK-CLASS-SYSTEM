@@ -350,5 +350,10 @@ Data contoh yang ikut dibuat: 5 ruangan (R.301, R.302, LAB-1, AUD-1, R.204), 36 
 
 
 ## Anggota Tim
+Tim pengembang CLASS terdiri dari tiga mahasiswa Program Studi Informatika dengan pembagian tanggung jawab sebagai berikut:
 
-<!-- DIISI BERDUA: nama, NRP, dan pembagian tugas -->
+| Nama | NPM | Tanggung Jawab |
+|---|---|---|
+| Lovien Najla Dhafiyah | G1A024055 | **BackEnd & Data** – Bertanggung jawab atas pengembangan logika sistem, pengelolaan database, perancangan API, serta implementasi proses dan validasi data. |
+| Judika Ebenezer Sianturi | G1A024031 | **FrontEnd & Integrasi** – Bertanggung jawab atas pengembangan antarmuka pengguna, pengaturan alur interaksi, serta integrasi antara frontend dan backend. |
+| Tri Haiji Januarli | G1A024069 | **QA & Pengembangan** – Bertanggung jawab atas pengujian otomatis, pengembangan fitur tambahan, pengujian pengguna, serta dokumentasi dan evaluasi sistem. |
