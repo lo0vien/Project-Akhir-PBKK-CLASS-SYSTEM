@@ -121,23 +121,178 @@ Penjelasan alur:
 
 ## Tech Stack
 
-<!-- DIISI JUDIKA: PHP ^8.2, Laravel 12, SQLite (default), Vite 6, Tailwind CSS 4, Axios, PHPUnit 11 -->
+| Lapisan | Teknologi |
+|---|---|
+| **Backend** | PHP `^8.2`, Laravel Framework `^12.0`, Laravel Tinker `^2.10` |
+| **Database** | SQLite (koneksi default pada `config/database.php`) |
+| **Frontend & Build** | Vite `^6.0.11`, Tailwind CSS `^4.0.0` (`@tailwindcss/vite`), `laravel-vite-plugin` `^1.2.0`, Axios `^1.7.4` |
+| **Pengujian & Dev** | PHPUnit `^11.0`, Faker `^1.23`, `concurrently` `^9.0.1` |
 
 ## Prasyarat dan Instalasi
 
-<!-- DIISI JUDIKA: prasyarat, composer install, npm install, pembuatan .env (repo belum punya .env.example), key:generate, migrate --seed, npm run build / dev, serve -->
+### Prasyarat
+
+- PHP `>= 8.2` beserta ekstensi standar Laravel dan `pdo_sqlite`
+- Composer
+- Node.js dan npm
+
+### Langkah Instalasi
+
+1. **Clone repositori dan masuk ke direktori proyek**
+   ```bash
+   git clone <url-repositori>
+   cd Project-Akhir-PBKK-CLASS-SYSTEM
+   ```
+
+2. **Pasang dependensi PHP dan JavaScript**
+   ```bash
+   composer install
+   npm install
+   ```
+
+3. **Buat file `.env` dan database SQLite**
+
+   Repositori ini belum menyertakan `.env.example`, sehingga file `.env` perlu dibuat secara manual di root proyek dengan konfigurasi minimal berikut:
+   ```env
+   APP_NAME=CLASS
+   APP_ENV=local
+   APP_KEY=
+   APP_DEBUG=true
+   APP_URL=http://127.0.0.1:8000
+
+   DB_CONNECTION=sqlite
+   ```
+   Pastikan file `database/database.sqlite` tersedia (buat file kosong jika belum ada).
+
+4. **Generate application key**
+   ```bash
+   php artisan key:generate
+   ```
+
+5. **Jalankan migrasi dan seeder**
+   ```bash
+   php artisan migrate --seed
+   ```
+
+6. **Build aset frontend**
+   - Untuk produksi / preview langsung:
+     ```bash
+     npm run build
+     ```
+   - Atau untuk mode pengembangan (hot reload):
+     ```bash
+     npm run dev
+     ```
+
+7. **Jalankan server aplikasi**
+   ```bash
+   php artisan serve
+   ```
+   Buka aplikasi melalui browser di `http://127.0.0.1:8000`.
 
 ## Struktur Folder
 
-<!-- DIISI JUDIKA: app/Http/Controllers, app/Models, database/migrations dan seeders, resources/views/class.blade.php, routes/web.php, docs/ -->
+```text
+Project-Akhir-PBKK-CLASS-SYSTEM/
+├── app/
+│   ├── Http/
+│   │   ├── Controllers/
+│   │   │   ├── AuthController.php        # Login, logout, dan cek sesi pengguna
+│   │   │   ├── ClassStateController.php  # Manajemen state, ruangan, matkul, pengguna, booking, & notifikasi
+│   │   │   └── Controller.php
+│   │   └── Middleware/
+│   │       └── EnsureActiveUser.php      # Memastikan hanya akun aktif yang dapat mengakses API
+│   └── Models/                           # 13 model Eloquent (User, Role, Room, Course, Booking, dll.)
+├── database/
+│   ├── migrations/                       # 11 file migrasi skema & workflow peminjaman
+│   └── seeders/
+│       └── DatabaseSeeder.php            # Seeder akun demo, ruangan, mata kuliah, & periode akademik
+├── docs/
+│   ├── database-erd.mmd                  # Sumber diagram ERD (Mermaid)
+│   └── source-original.html
+├── resources/
+│   ├── css/
+│   ├── js/
+│   └── views/
+│       └── class.blade.php               # Tampilan utama aplikasi CLASS
+├── routes/
+│   └── web.php                           # Route halaman utama, autentikasi, dan endpoint /api
+└── tests/
+    ├── Feature/                          # AuthenticationTest, AuthorizationTest, BookingTest, ExampleTest
+    └── Unit/                             # ExampleTest
+```
 
 ## Desain Database (ERD)
 
-<!-- DIISI JUDIKA: tabel dan relasi, sumber: docs/database-erd.mmd -->
+```mermaid
+erDiagram
+    PENGGUNA ||--o{ MATA_KULIAH : mengampu
+    PENGGUNA ||--o{ PENGAJUAN_PEMINJAMAN : mengajukan
+    MATA_KULIAH ||--o{ PENGAJUAN_PEMINJAMAN : untuk
+    RUANGAN ||--o{ PENGAJUAN_PEMINJAMAN : dipesan
+    PENGGUNA ||--o{ PERSETUJUAN : memutuskan
+    PENGAJUAN_PEMINJAMAN ||--o{ PERSETUJUAN : diverifikasi
+    PENGGUNA ||--o{ PERUBAHAN_JADWAL : memohon
+    PENGAJUAN_PEMINJAMAN ||--o{ PERUBAHAN_JADWAL : diubah
+    PERUBAHAN_JADWAL ||--o{ PERSETUJUAN : diputuskan
+```
+
+Daftar entitas dan atribut:
+
+| Entitas | Primary Key | Foreign Key | Atribut Lainnya |
+|---|---|---|---|
+| `PENGGUNA` | `id_pengguna` | - | `nama`, `nim_nip`, `email`, `password`, `no_hp`, `role`, `status_akun` |
+| `MATA_KULIAH` | `id_mk` | `id_dosen` | `kode_mk`, `nama_mk`, `sks`, `semester` |
+| `RUANGAN` | `id_ruangan` | - | `kode_ruangan`, `nama_ruangan`, `gedung`, `kapasitas`, `fasilitas`, `status` |
+| `PENGAJUAN_PEMINJAMAN` | `id_pengajuan` | `id_komti`, `id_ruangan`, `id_mk` | `tanggal_pinjam`, `jam_mulai`, `jam_selesai`, `keperluan`, `jumlah_peserta`, `status`, `kode_bukti`, `created_at` |
+| `PERSETUJUAN` | `id_persetujuan` | `id_pengajuan`, `id_perubahan`, `id_approver` | `tahap`, `keputusan`, `alasan_penolakan`, `tanggal_keputusan` |
+| `PERUBAHAN_JADWAL` | `id_perubahan` | `id_pengajuan`, `id_pemohon` | `tanggal_baru`, `jam_mulai_baru`, `jam_selesai_baru`, `alasan`, `status`, `created_at` |
 
 ## Daftar Endpoint API dan Pengujian
 
-<!-- DIISI JUDIKA: route di routes/web.php, cara menjalankan php artisan test -->
+### Daftar Endpoint
+
+Seluruh route didefinisikan di [routes/web.php](routes/web.php).
+
+**Halaman & Autentikasi**
+
+| Method | Endpoint | Controller / Aksi | Middleware | Keterangan |
+|---|---|---|---|---|
+| `GET` | `/` | `view('class')` | - | Halaman utama aplikasi (`class.home`) |
+| `POST` | `/login` | `AuthController@login` | `throttle:10,1` | Login dengan email, NPM, atau NIP/NIDN |
+| `POST` | `/logout` | `AuthController@logout` | `auth` | Keluar dan mengakhiri sesi |
+
+**API Aplikasi** (prefix `/api`, middleware `auth` & `EnsureActiveUser`)
+
+| Method | Endpoint | Controller / Aksi | Keterangan |
+|---|---|---|---|
+| `GET` | `/api/session` | `AuthController@session` | Mengambil data sesi pengguna aktif |
+| `GET` | `/api/class-state` | `ClassStateController@show` | Mengambil state lengkap aplikasi sesuai hak akses |
+| `PUT` | `/api/academic-periods/active` | `ClassStateController@activateAcademicPeriod` | Mengaktifkan periode akademik |
+| `PUT` | `/api/academic-periods/assignments` | `ClassStateController@syncKomtiCourseAssignments` | Menetapkan daftar mata kuliah komti |
+| `POST` | `/api/rooms` | `ClassStateController@storeRoom` | Menambah ruangan baru |
+| `PUT` | `/api/rooms/{roomId}` | `ClassStateController@updateRoom` | Memperbarui data ruangan |
+| `DELETE` | `/api/rooms/{roomId}` | `ClassStateController@destroyRoom` | Menghapus ruangan |
+| `POST` | `/api/courses` | `ClassStateController@storeCourse` | Menambah mata kuliah baru |
+| `PUT` | `/api/courses/{courseId}` | `ClassStateController@updateCourse` | Memperbarui mata kuliah |
+| `DELETE` | `/api/courses/{courseId}` | `ClassStateController@destroyCourse` | Menghapus mata kuliah |
+| `POST` | `/api/users` | `ClassStateController@storeUser` | Menambah akun pengguna |
+| `PUT` | `/api/users/{userId}` | `ClassStateController@updateUser` | Memperbarui akun pengguna |
+| `DELETE` | `/api/users/{userId}` | `ClassStateController@destroyUser` | Menonaktifkan / menghapus pengguna |
+| `POST` | `/api/bookings` | `ClassStateController@storeBooking` | Mengajukan peminjaman ruangan |
+| `PATCH` | `/api/bookings/{bookingId}/decision` | `ClassStateController@decideBooking` | Keputusan persetujuan/penolakan/pembatalan |
+| `POST` | `/api/bookings/{bookingId}/reschedule` | `ClassStateController@requestReschedule` | Mengajukan perubahan jadwal |
+| `POST` | `/api/notifications/read-all` | `ClassStateController@markNotificationsRead` | Menandai seluruh notifikasi telah dibaca |
+
+### Pengujian
+
+Pengujian otomatis menggunakan PHPUnit (`phpunit.xml`) dengan cakupan test di `tests/Feature/` (`AuthenticationTest.php`, `AuthorizationTest.php`, `BookingTest.php`, `ExampleTest.php`) dan `tests/Unit/ExampleTest.php`.
+
+Untuk menjalankan seluruh test suite:
+
+```bash
+php artisan test
+```
 
 ## Akun Demo dan Panduan Penggunaan
 
