@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Approval;
 use App\Models\Booking;
+use App\Models\ClassCourse;
+use App\Models\AcademicPeriod;
 use App\Models\Course;
 use App\Models\Notification;
 use App\Models\Room;
@@ -20,6 +22,7 @@ class ClassStateController extends Controller
     public function show(Request $request)
     {
         $user = $request->user();
+        $activeAcademicPeriod = AcademicPeriod::where('is_active', true)->first();
         $bookingQuery = Booking::with([
             'room' => fn ($query) => $query->withTrashed(),
             'course' => fn ($query) => $query->withTrashed()->with('lecturer'),
@@ -30,22 +33,30 @@ class ClassStateController extends Controller
         if ($user->role === 'komti') {
             $bookingQuery->where('user_id', $user->id);
         } elseif ($user->role === 'dosen') {
-            $bookingQuery->where(function ($query) use ($user) {
-                $query->whereHas('course', function ($courseQuery) use ($user) {
-                    $courseQuery->where(function ($lecturerQuery) use ($user) {
-                        $lecturerQuery->where('lecturer_id', $user->id)
-                            ->orWhere(function ($unassignedQuery) use ($user) {
-                                $unassignedQuery->whereNull('lecturer_id')
-                                    ->where(function ($nameQuery) use ($user) {
-                                        $nameQuery->where('lecturer_name', $user->name)
-                                            ->orWhereNull('lecturer_name')
-                                            ->orWhereNotIn('lecturer_name', User::where('role', 'dosen')->where('is_active', true)->select('name'));
-                                    });
-                            });
-                    });
-                })->orWhereNull('course_id');
-            });
+            // Dosen hanya menerima pengajuan untuk mata kuliah yang benar-benar
+            // ditugaskan kepadanya melalui courses.lecturer_id.
+            $bookingQuery->whereHas('course', fn ($courseQuery) =>
+                $courseQuery->where('lecturer_id', $user->id)
+            );
         }
+
+        // Daftar mata kuliah dibatasi dari backend, bukan hanya disaring di browser.
+        $courseQuery = Course::with('lecturer')->orderBy('semester')->orderBy('code');
+        if ($user->role === 'dosen') {
+            $courseQuery->where('lecturer_id', $user->id);
+        } elseif ($user->role === 'komti') {
+            if ($activeAcademicPeriod) {
+                $courseQuery->whereHas('classAssignments', function ($assignmentQuery) use ($user, $activeAcademicPeriod) {
+                    $assignmentQuery->where('komti_id', $user->id)
+                        ->where('academic_period_id', $activeAcademicPeriod->id);
+                })->whereHas('lecturer', function ($lecturerQuery) {
+                    $lecturerQuery->where('role', 'dosen')->where('is_active', true);
+                });
+            } else {
+                $courseQuery->whereRaw('1 = 0');
+            }
+        }
+        $visibleCourses = $courseQuery->get();
 
         $bookings = $bookingQuery->get()->map(function (Booking $booking) {
             $pendingReschedule = $booking->rescheduleRequests
@@ -109,10 +120,16 @@ class ClassStateController extends Controller
                 'gedung' => $room->building,
                 'kapasitas' => $room->capacity,
                 'fasilitas' => $room->facilities ?? [],
-                'status' => $room->status,
-                'description' => $room->description,
             ]),
-            'mataKuliahs' => Course::with('lecturer')->orderBy('semester')->orderBy('code')->get()->map(function (Course $course) use ($scheduleByCourse, $pendingScheduleCourseIds) {
+            'academicPeriod' => $activeAcademicPeriod ? [
+                'id' => $activeAcademicPeriod->id,
+                'academic_year' => $activeAcademicPeriod->academic_year,
+                'term' => $activeAcademicPeriod->term,
+                'display_name' => $activeAcademicPeriod->display_name,
+                'start_date' => $activeAcademicPeriod->start_date?->format('Y-m-d'),
+                'end_date' => $activeAcademicPeriod->end_date?->format('Y-m-d'),
+            ] : null,
+            'mataKuliahs' => $visibleCourses->map(function (Course $course) use ($scheduleByCourse, $pendingScheduleCourseIds) {
                 $schedules = ($scheduleByCourse->get($course->id) ?? collect())->map(function (Booking $booking) {
                     $pendingChange = $booking->rescheduleRequests->where('status', 'pending')->sortByDesc('id')->first();
                     return [
@@ -169,9 +186,139 @@ class ClassStateController extends Controller
                     'employee_number' => $account->employee_number,
                     'course_ids' => Course::where('lecturer_id', $account->id)->pluck('id')->map(fn ($id) => (int) $id)->values(),
                     'course_names' => Course::where('lecturer_id', $account->id)->orderBy('code')->get(['code', 'name'])->map(fn (Course $course) => $course->code.' - '.$course->name)->values(),
+                    'class_course_ids' => $activeAcademicPeriod && $account->role === 'komti'
+                        ? ClassCourse::where('komti_id', $account->id)->where('academic_period_id', $activeAcademicPeriod->id)->pluck('course_id')->map(fn ($id) => (int) $id)->values()
+                        : [],
                     'is_default' => in_array($account->email, ['komti@kampus.ac.id', 'dosen@kampus.ac.id', 'admin@kampus.ac.id'], true),
                 ])
                 : [],
+            'komtiAssignments' => $user->role === 'admin' && $activeAcademicPeriod
+                ? User::where('role', 'komti')->where('is_active', true)->orderBy('name')->get()->map(function (User $komti) use ($activeAcademicPeriod) {
+                    $courses = ClassCourse::with('course')
+                        ->where('komti_id', $komti->id)
+                        ->where('academic_period_id', $activeAcademicPeriod->id)
+                        ->get()
+                        ->pluck('course')
+                        ->filter();
+                    return [
+                        'komti_id' => $komti->id,
+                        'komti_name' => $komti->name,
+                        'student_number' => $komti->student_number,
+                        'course_ids' => $courses->pluck('id')->map(fn ($id) => (int) $id)->values(),
+                        'courses' => $courses->map(fn (Course $course) => ['id' => $course->id, 'code' => $course->code, 'name' => $course->name])->values(),
+                    ];
+                })
+                : [],
+        ]);
+    }
+
+    /** Activate an academic period selected by the administrator. */
+    public function activateAcademicPeriod(Request $request)
+    {
+        $this->ensureAdmin($request);
+        $data = $request->validate([
+            'academic_year' => ['required', 'string', 'max:20', 'regex:/^\d{4}\/\d{4}$/'],
+            'term' => ['required', Rule::in(['Ganjil', 'Genap'])],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+        ]);
+
+        $period = DB::transaction(function () use ($data, $request) {
+            AcademicPeriod::query()->lockForUpdate()->get();
+            AcademicPeriod::query()->update(['is_active' => false]);
+
+            $period = AcademicPeriod::firstOrNew([
+                'academic_year' => trim($data['academic_year']),
+                'term' => $data['term'],
+            ]);
+            if (!$period->exists) {
+                $period->created_by = $request->user()->id;
+            }
+            $period->start_date = $data['start_date'] ?? null;
+            $period->end_date = $data['end_date'] ?? null;
+            $period->is_active = true;
+            $period->save();
+
+            $this->recordActivity(
+                $request->user(),
+                'PERIODE AKADEMIK DIAKTIFKAN',
+                "Periode {$period->display_name} ditetapkan sebagai periode akademik aktif."
+            );
+
+            return $period;
+        });
+
+        return response()->json([
+            'message' => 'Periode akademik berhasil diaktifkan.',
+            'academicPeriod' => [
+                'id' => $period->id,
+                'academic_year' => $period->academic_year,
+                'term' => $period->term,
+                'display_name' => $period->display_name,
+                'start_date' => $period->start_date?->format('Y-m-d'),
+                'end_date' => $period->end_date?->format('Y-m-d'),
+            ],
+        ]);
+    }
+
+    /** Replace the course list assigned to one Komti for the active period. */
+    public function syncKomtiCourseAssignments(Request $request)
+    {
+        $this->ensureAdmin($request);
+        $data = $request->validate([
+            'komti_id' => ['required', 'integer', Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', 'komti')->where('is_active', true))],
+            'course_ids' => ['present', 'array'],
+            'course_ids.*' => ['integer', 'distinct', Rule::exists('courses', 'id')->whereNull('deleted_at')],
+        ]);
+
+        $assignmentCount = DB::transaction(function () use ($data, $request) {
+            $period = AcademicPeriod::where('is_active', true)->lockForUpdate()->first();
+            if (!$period) {
+                throw ValidationException::withMessages(['academic_period' => ['Aktifkan periode akademik sebelum mengatur mata kuliah Komti.']]);
+            }
+
+            $courseIds = collect($data['course_ids'])->map(fn ($id) => (int) $id)->unique()->values();
+            if ($courseIds->isNotEmpty()) {
+                $eligibleCount = Course::whereIn('id', $courseIds)
+                    ->whereHas('lecturer', fn ($query) => $query->where('role', 'dosen')->where('is_active', true))
+                    ->count();
+                if ($eligibleCount !== $courseIds->count()) {
+                    throw ValidationException::withMessages([
+                        'course_ids' => ['Setiap mata kuliah harus memiliki dosen pengampu aktif sebelum ditugaskan kepada Komti.'],
+                    ]);
+                }
+            }
+
+            $baseQuery = ClassCourse::where('academic_period_id', $period->id)
+                ->where('komti_id', $data['komti_id']);
+            if ($courseIds->isEmpty()) {
+                $baseQuery->delete();
+            } else {
+                (clone $baseQuery)->whereNotIn('course_id', $courseIds->all())->delete();
+                foreach ($courseIds as $courseId) {
+                    ClassCourse::firstOrCreate([
+                        'academic_period_id' => $period->id,
+                        'komti_id' => $data['komti_id'],
+                        'course_id' => $courseId,
+                    ], [
+                        'assigned_by' => $request->user()->id,
+                    ]);
+                }
+            }
+
+            $komti = User::findOrFail($data['komti_id']);
+            $this->recordActivity(
+                $request->user(),
+                'MATA KULIAH KOMTI DIPERBARUI',
+                'Daftar mata kuliah untuk '.$komti->name.' pada periode '.$period->display_name.' diperbarui.'
+            );
+
+            return $courseIds->count();
+        });
+
+        return response()->json([
+            'message' => 'Daftar mata kuliah Komti berhasil diperbarui.',
+            'assigned_count' => $assignmentCount,
         ]);
     }
 
@@ -186,8 +333,6 @@ class ClassStateController extends Controller
             'kapasitas' => ['required', 'integer', 'min:1', 'max:65535'],
             'fasilitas' => ['nullable', 'array'],
             'fasilitas.*' => ['string', 'max:80'],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-            'description' => ['nullable', 'string'],
         ]);
 
         $room = DB::transaction(function () use ($data, $request) {
@@ -197,8 +342,7 @@ class ClassStateController extends Controller
                 'building' => $data['gedung'] ?? null,
                 'capacity' => $data['kapasitas'],
                 'facilities' => $data['fasilitas'] ?? [],
-                'status' => $data['status'],
-                'description' => $data['description'] ?? null,
+                'status' => 'active',
             ]);
             $this->recordActivity($request->user(), 'RUANGAN DITAMBAH', "Ruangan {$room->code} ditambahkan.");
             return $room;
@@ -219,8 +363,6 @@ class ClassStateController extends Controller
             'kapasitas' => ['required', 'integer', 'min:1', 'max:65535'],
             'fasilitas' => ['nullable', 'array'],
             'fasilitas.*' => ['string', 'max:80'],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-            'description' => ['nullable', 'string'],
         ]);
 
         $room = DB::transaction(function () use ($roomId, $data, $request) {
@@ -231,8 +373,6 @@ class ClassStateController extends Controller
                 'building' => $data['gedung'] ?? null,
                 'capacity' => $data['kapasitas'],
                 'facilities' => $data['fasilitas'] ?? [],
-                'status' => $data['status'],
-                'description' => $data['description'] ?? null,
             ]);
             $this->recordActivity($request->user(), 'RUANGAN DIUBAH', "Data ruangan {$room->code} diperbarui.");
             return $room;
@@ -268,27 +408,21 @@ class ClassStateController extends Controller
     {
         $this->ensureAdmin($request);
         $data = $request->validate([
-            'kode' => ['required', 'string', 'max:30', Rule::unique('courses', 'code')->whereNull('deleted_at')],
+            'kode' => ['required', 'string', 'max:30', Rule::unique('courses', 'code')],
             'nama' => ['required', 'string', 'max:180'],
-            'lecturer_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', 'dosen')->where('is_active', true))],
+            'dosen' => ['nullable', 'string', 'max:150'],
             'semester' => ['nullable', 'string', 'max:30'],
-            'credits' => ['nullable', 'integer', 'min:1', 'max:255'],
-            'description' => ['nullable', 'string'],
         ]);
 
         $course = DB::transaction(function () use ($data, $request) {
-            $lecturer = !empty($data['lecturer_id']) ? User::findOrFail($data['lecturer_id']) : null;
             $course = Course::create([
                 'code' => trim($data['kode']),
                 'name' => trim($data['nama']),
-                'lecturer_id' => $lecturer?->id,
-                'lecturer_name' => $lecturer?->name,
+                'lecturer_name' => $data['dosen'] ?? null,
                 'semester' => $data['semester'] ?? null,
-                'credits' => $data['credits'] ?? null,
-                'description' => $data['description'] ?? null,
             ]);
             $this->recordActivity($request->user(), 'MATA KULIAH DITAMBAH', "Mata kuliah {$course->code} ditambahkan.");
-            return $course->load('lecturer');
+            return $course;
         });
 
         return response()->json(['message' => 'Mata kuliah berhasil disimpan.', 'course' => $this->coursePayload($course)], 201);
@@ -302,25 +436,19 @@ class ClassStateController extends Controller
         $data = $request->validate([
             'kode' => ['required', 'string', 'max:30', Rule::unique('courses', 'code')->ignore($course->id)->whereNull('deleted_at')],
             'nama' => ['required', 'string', 'max:180'],
-            'lecturer_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', 'dosen')->where('is_active', true))],
+            'dosen' => ['nullable', 'string', 'max:150'],
             'semester' => ['nullable', 'string', 'max:30'],
-            'credits' => ['nullable', 'integer', 'min:1', 'max:255'],
-            'description' => ['nullable', 'string'],
         ]);
         $course = DB::transaction(function () use ($courseId, $data, $request) {
             $course = Course::query()->lockForUpdate()->findOrFail($courseId);
-            $lecturer = !empty($data['lecturer_id']) ? User::findOrFail($data['lecturer_id']) : null;
             $course->update([
                 'code' => trim($data['kode']),
                 'name' => trim($data['nama']),
-                'lecturer_id' => $lecturer?->id,
-                'lecturer_name' => $lecturer?->name,
+                'lecturer_name' => $data['dosen'] ?? null,
                 'semester' => $data['semester'] ?? null,
-                'credits' => $data['credits'] ?? null,
-                'description' => $data['description'] ?? null,
             ]);
             $this->recordActivity($request->user(), 'MATA KULIAH DIUBAH', "Data mata kuliah {$course->code} diperbarui.");
-            return $course->load('lecturer');
+            return $course;
         });
 
         return response()->json(['message' => 'Mata kuliah berhasil diperbarui.', 'course' => $this->coursePayload($course)]);
@@ -483,10 +611,29 @@ class ClassStateController extends Controller
         ]);
 
         $booking = DB::transaction(function () use ($data, $request) {
+            $actor = $request->user();
             $room = Room::query()->lockForUpdate()->findOrFail($data['room_id']);
             $course = Course::query()->lockForUpdate()->findOrFail($data['course_id']);
-            if ($request->user()->role === 'dosen' && (int) $course->lecturer_id !== (int) $request->user()->id) {
+
+            $assignedLecturer = $course->lecturer_id
+                ? User::where('id', $course->lecturer_id)->where('role', 'dosen')->where('is_active', true)->first()
+                : null;
+            if (!$assignedLecturer) {
+                throw ValidationException::withMessages(['course_id' => ['Mata kuliah belum memiliki dosen pengampu aktif. Hubungi admin.']]);
+            }
+
+            if ($actor->role === 'dosen' && (int) $course->lecturer_id !== (int) $actor->id) {
                 abort(403, 'Dosen hanya dapat mengajukan jadwal untuk mata kuliah yang diampunya.');
+            }
+            if ($actor->role === 'komti') {
+                $activePeriod = AcademicPeriod::where('is_active', true)->first();
+                $isAssignedToKomti = $activePeriod && ClassCourse::where('academic_period_id', $activePeriod->id)
+                    ->where('komti_id', $actor->id)
+                    ->where('course_id', $course->id)
+                    ->exists();
+                if (!$isAssignedToKomti) {
+                    abort(403, 'Mata kuliah ini tidak terdaftar untuk Komti pada periode akademik aktif.');
+                }
             }
             if ($room->status !== 'active') {
                 throw ValidationException::withMessages(['room_id' => ['Ruangan sedang tidak aktif.']]);
@@ -562,19 +709,12 @@ class ClassStateController extends Controller
 
             if ($isLecturerStage) {
                 $course = $booking->course;
-                if (!$course || (!$course->lecturer_id && !$course->lecturer_name)) {
-                    $isAssignedLecturer = true;
-                } elseif ($course->lecturer_id) {
-                    $isAssignedLecturer = (int) $course->lecturer_id === (int) $actor->id;
-                } else {
-                    $namedLecturerExists = User::where('role', 'dosen')
-                        ->where('name', $course->lecturer_name)
-                        ->where('is_active', true)
-                        ->exists();
-                    $isAssignedLecturer = !$namedLecturerExists || $course->lecturer_name === $actor->name;
-                }
+                $isAssignedLecturer = $course
+                    && (int) $course->lecturer_id === (int) $actor->id
+                    && $actor->role === 'dosen'
+                    && $actor->is_active;
                 if (!$isAssignedLecturer) {
-                    abort(403, 'Pengajuan ini bukan untuk verifikasi dosen yang sedang login.');
+                    abort(403, 'Dosen hanya dapat memverifikasi pengajuan untuk mata kuliah yang ditugaskan kepadanya.');
                 }
             }
 
@@ -679,14 +819,23 @@ class ClassStateController extends Controller
 
         $booking = DB::transaction(function () use ($bookingId, $data, $actor) {
             $booking = Booking::with('course')->lockForUpdate()->findOrFail($bookingId);
-            $isOwner = (int) $booking->user_id === (int) $actor->id;
             $isAssignedLecturer = $actor->role === 'dosen'
                 && $booking->course
                 && (int) $booking->course->lecturer_id === (int) $actor->id;
-            // In CLASS, the Komti represents the class and can request a change to its course timetable.
-            $isClassRepresentative = $actor->role === 'komti' && $booking->course !== null;
-            if ((!$isOwner && !$isAssignedLecturer && !$isClassRepresentative) || $booking->status !== 'DISETUJUI') {
-                abort(403, 'Hanya pemilik jadwal, Komti, atau dosen pengampu yang dapat mengajukan perubahan jadwal.');
+            $activePeriod = $actor->role === 'komti'
+                ? AcademicPeriod::where('is_active', true)->first()
+                : null;
+            // Komti can change only a course assigned to their account in the active period.
+            $isClassRepresentative = $actor->role === 'komti'
+                && (int) $booking->user_id === (int) $actor->id
+                && $booking->course
+                && $activePeriod
+                && ClassCourse::where('academic_period_id', $activePeriod->id)
+                    ->where('komti_id', $actor->id)
+                    ->where('course_id', $booking->course->id)
+                    ->exists();
+            if ((!$isClassRepresentative && !$isAssignedLecturer) || $booking->status !== 'DISETUJUI') {
+                abort(403, 'Komti hanya dapat mengubah jadwal mata kuliah yang ditugaskan pada periode aktif, sedangkan dosen hanya dapat mengubah jadwal mata kuliah yang diampunya.');
             }
             if ($data['change_scope'] === 'weekly' && $booking->booking_type !== 'weekly') {
                 throw ValidationException::withMessages(['change_scope' => ['Perubahan mingguan hanya tersedia untuk jadwal rutin.']]);
@@ -751,8 +900,6 @@ class ClassStateController extends Controller
             'gedung' => $room->building,
             'kapasitas' => $room->capacity,
             'fasilitas' => $room->facilities ?? [],
-            'status' => $room->status,
-            'description' => $room->description,
         ];
     }
 
@@ -765,8 +912,6 @@ class ClassStateController extends Controller
             'dosen' => $course->lecturer?->name ?: $course->lecturer_name,
             'dosen_id' => $course->lecturer_id,
             'semester' => $course->semester,
-            'credits' => $course->credits,
-            'description' => $course->description,
             'jadwal' => '',
         ];
     }
@@ -840,17 +985,15 @@ class ClassStateController extends Controller
             return;
         }
 
-        $lecturers = User::where('role', 'dosen')->where('is_active', true);
-        if ($course?->lecturer_id) {
-            $lecturers->where('id', $course->lecturer_id);
-        } elseif ($course?->lecturer_name) {
-            $lecturers->where('name', $course->lecturer_name);
+        if (!$course?->lecturer_id) {
+            return;
         }
-        $recipients = $lecturers->get();
-        if ($recipients->isEmpty()) {
-            $recipients = User::where('role', 'dosen')->where('is_active', true)->get();
-        }
-        $recipients->each(fn (User $lecturer) => $this->notifyUser($lecturer->id, 'Pengajuan Baru', "{$booking->booking_code} menunggu verifikasi dosen."));
+
+        User::where('id', $course->lecturer_id)
+            ->where('role', 'dosen')
+            ->where('is_active', true)
+            ->get()
+            ->each(fn (User $lecturer) => $this->notifyUser($lecturer->id, 'Pengajuan Baru', "{$booking->booking_code} menunggu verifikasi dosen."));
     }
 
     private function hasScheduleConflict(Booking $booking, int $roomId): bool

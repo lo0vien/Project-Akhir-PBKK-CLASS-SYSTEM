@@ -426,6 +426,10 @@
                         <i data-lucide="book-open" class="w-4 h-4"></i>
                         <span>Kelola Mata Kuliah</span>
                     </button>
+                    <button onclick="navigate('admin-akademik')" id="nav-admin-akademik" class="sidebar-nav-link w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all">
+                        <i data-lucide="calendar-range" class="w-4 h-4"></i>
+                        <span>Pengaturan Akademik</span>
+                    </button>
                     <button onclick="navigate('admin-laporan')" id="nav-admin-laporan" class="sidebar-nav-link w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all">
                         <i data-lucide="file-bar-chart" class="w-4 h-4"></i>
                         <span>Laporan Peminjaman</span>
@@ -598,6 +602,7 @@
                         <select id="komti-select-mk" onchange="onKomtiSelectMK()" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-orange-500 outline-none bg-white">
                             <option value="">-- Pilih Mata Kuliah --</option>
                         </select>
+                        <p id="komti-course-empty-hint" class="hidden mt-2 text-xs text-amber-700">Belum ada mata kuliah yang ditetapkan admin untuk periode aktif.</p>
                     </div>
 
                     <!-- Kartu Info Mata Kuliah -->
@@ -743,7 +748,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                         <h2 class="text-2xl font-bold text-slate-900">Kalender Ketersediaan Ruangan</h2>
-                        <p class="text-sm text-slate-500">Kalender bulanan dengan penanda tanggal merah (Minggu & Hari Libur Nasional).</p>
+                        <p class="text-sm text-slate-500">Lihat ketersediaan ruang kelas per bulan dan detail jadwal pada tanggal terpilih.</p>
                     </div>
                     <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl p-1.5 shadow-sm">
                         <button onclick="changeCalendarMonth(-1)" class="p-2 hover:bg-slate-100 rounded-lg text-slate-600 transition-colors" title="Bulan Sebelumnya">
@@ -937,6 +942,119 @@
                                 </tr>
                             </thead>
                             <tbody id="table-admin-mk" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: ADMIN - PENGATURAN AKADEMIK -->
+            <section id="view-admin-akademik" class="hidden space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-900">Pengaturan Akademik</h2>
+                    <p class="text-sm text-slate-500">Admin menentukan periode aktif dan daftar mata kuliah yang dimiliki setiap Komti.</p>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+                    <div class="xl:col-span-1 rounded-2xl border border-orange-100 bg-orange-50/60 p-5">
+                        <div class="flex items-center gap-2 mb-3">
+                            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-orange-600"><i data-lucide="calendar-check" class="w-4 h-4"></i></span>
+                            <div>
+                                <p class="text-sm font-bold text-slate-800">Periode Akademik Aktif</p>
+                                <p class="text-xs text-slate-500">Digunakan oleh seluruh akun</p>
+                            </div>
+                        </div>
+                        <div id="academic-active-summary" class="rounded-xl border border-orange-100 bg-white p-4">
+                            <p class="text-sm text-slate-500">Belum ada periode akademik aktif.</p>
+                        </div>
+                    </div>
+
+                    <form id="form-academic-period" onsubmit="saveAcademicPeriod(event)" class="xl:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                        <div>
+                            <h3 class="font-bold text-slate-900">Atur Semester Berjalan</h3>
+                            <p class="mt-1 text-xs text-slate-500">Mengaktifkan periode baru akan menggantikan periode aktif sebelumnya. Penugasan periode lama tetap tersimpan.</p>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="academic-year" class="mb-1.5 block text-xs font-semibold text-slate-700">Tahun Akademik *</label>
+                                <input id="academic-year" type="text" required maxlength="20" pattern="[0-9]{4}/[0-9]{4}" placeholder="2026/2027" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500">
+                            </div>
+                            <div>
+                                <label for="academic-term" class="mb-1.5 block text-xs font-semibold text-slate-700">Semester Akademik *</label>
+                                <select id="academic-term" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500">
+                                    <option value="Ganjil">Ganjil</option>
+                                    <option value="Genap">Genap</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="academic-start-date" class="mb-1.5 block text-xs font-semibold text-slate-700">Tanggal Mulai</label>
+                                <input id="academic-start-date" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500">
+                            </div>
+                            <div>
+                                <label for="academic-end-date" class="mb-1.5 block text-xs font-semibold text-slate-700">Tanggal Selesai</label>
+                                <input id="academic-end-date" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500">
+                            </div>
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-700">
+                                <i data-lucide="calendar-check" class="h-4 w-4"></i> Simpan & Aktifkan Periode
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                    <div class="flex flex-col gap-1">
+                        <h3 class="font-bold text-slate-900">Penugasan Mata Kuliah untuk Komti</h3>
+                        <p class="text-xs text-slate-500">Pilih akun Komti, lalu tentukan mata kuliah yang menjadi daftar kelasnya pada periode aktif. Hanya mata kuliah dengan dosen pengampu aktif yang dapat dipilih.</p>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                        <div>
+                            <label for="academic-komti-select" class="mb-1.5 block text-xs font-semibold text-slate-700">Akun Mahasiswa / Komti *</label>
+                            <select id="academic-komti-select" onchange="onAcademicKomtiChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500">
+                                <option value="">Pilih akun Komti</option>
+                            </select>
+                        </div>
+                        <div class="lg:col-span-2">
+                            <label for="academic-course-search" class="mb-1.5 block text-xs font-semibold text-slate-700">Cari Mata Kuliah</label>
+                            <input id="academic-course-search" type="search" oninput="filterAcademicCourseOptions()" placeholder="Cari kode atau nama mata kuliah..." class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
+                        <div class="xl:col-span-3">
+                            <div class="mb-2 flex items-center justify-between gap-2">
+                                <p class="text-xs font-bold text-slate-700">Daftar Mata Kuliah</p>
+                                <span id="academic-course-option-count" class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">0 tersedia</span>
+                            </div>
+                            <div id="academic-course-options" class="max-h-80 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                                <p class="py-6 text-center text-xs text-slate-500">Pilih periode akademik dan akun Komti terlebih dahulu.</p>
+                            </div>
+                        </div>
+                        <div class="xl:col-span-2 rounded-xl border border-violet-100 bg-violet-50/50 p-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-xs font-bold text-violet-950">Mata Kuliah Terpilih</p>
+                                <span id="academic-selected-count" class="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-violet-700">0 dipilih</span>
+                            </div>
+                            <div id="academic-selected-courses" class="mt-3 max-h-64 space-y-2 overflow-y-auto">
+                                <p class="text-xs text-slate-500">Belum ada mata kuliah dipilih.</p>
+                            </div>
+                            <button id="btn-save-komti-courses" type="button" onclick="saveKomtiCourseAssignments()" class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50">
+                                <i data-lucide="save" class="h-4 w-4"></i> Simpan Penugasan Komti
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="border-b border-slate-100 px-5 py-4">
+                        <h3 class="font-bold text-slate-900">Ringkasan Penugasan Periode Aktif</h3>
+                        <p class="mt-1 text-xs text-slate-500">Daftar mata kuliah yang telah ditetapkan admin untuk masing-masing Komti.</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[620px] border-collapse text-left text-sm">
+                            <thead><tr class="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600"><th class="px-4 py-3">Mahasiswa / Komti</th><th class="px-4 py-3">NPM</th><th class="px-4 py-3">Mata Kuliah</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+                            <tbody id="table-academic-assignments" class="divide-y divide-slate-200">
+                                <tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada penugasan.</td></tr>
+                            </tbody>
                         </table>
                     </div>
                 </div>
@@ -1224,6 +1342,8 @@
         ];
 
         let pengajuans = [], notifications = [], riwayats = [], extraUsers = [];
+        let activeAcademicPeriod = null, komtiAssignments = [];
+        let academicSelectedCourseIds = [], academicCourseSearch = '';
         let currentRole = 'komti', currentView = 'dashboard', rejectTargetId = null, rescheduleTargetId = null;
         let calYear = new Date().getFullYear(), calMonth = new Date().getMonth();
 
@@ -1355,6 +1475,8 @@
             notifications = state.notifications || [];
             riwayats = state.riwayats || [];
             extraUsers = state.extraUsers || [];
+            activeAcademicPeriod = state.academicPeriod || null;
+            komtiAssignments = state.komtiAssignments || [];
             populateSelects();
             if (currentView === 'admin-users' && document.getElementById('crud-user-role').value === 'dosen') {
                 const selectedCourseIds = getSelectedUserCourseIds();
@@ -1392,7 +1514,7 @@
 
         function navigate(view) {
             currentView = view;
-            const views = ['dashboard','mata-kuliah','ruangan','ajukan','pengajuan','kalender','riwayat','admin-users','admin-ruangan','admin-mk','admin-laporan'];
+            const views = ['dashboard','mata-kuliah','ruangan','ajukan','pengajuan','kalender','riwayat','admin-users','admin-ruangan','admin-mk','admin-akademik','admin-laporan'];
             views.forEach(v => {
                 const sec = document.getElementById(`view-${v}`);
                 const nav = document.getElementById(`nav-${v}`);
@@ -1432,6 +1554,7 @@
             if (currentView === 'admin-users') renderAdminUsers();
             if (currentView === 'admin-ruangan') renderAdminRuangan();
             if (currentView === 'admin-mk') renderAdminMK();
+            if (currentView === 'admin-akademik') renderAdminAcademic();
             if (currentView === 'admin-laporan') renderAdminLaporan();
             renderNotifications();
         }
@@ -1440,6 +1563,7 @@
             if (currentRole === 'dosen') {
                 return mataKuliahs.filter(course => Number(course.dosen_id) === Number(authenticatedUser?.id));
             }
+            // Daftar Komti sudah dibatasi Laravel berdasarkan penugasan semester aktif.
             return mataKuliahs;
         }
 
@@ -1447,8 +1571,19 @@
             const availableCourses = getCoursesForCurrentUser();
             document.getElementById('input-mk').innerHTML = availableCourses.length
                 ? availableCourses.map(m => `<option value="${m.id}">${m.kode} - ${m.nama}</option>`).join('')
-                : `<option value="">Belum ada mata kuliah yang ditugaskan</option>`;
-            document.getElementById('komti-select-mk').innerHTML = `<option value="">-- Pilih Mata Kuliah --</option>` + mataKuliahs.map(m => `<option value="${m.id}">${m.kode} - ${m.nama}</option>`).join('');
+                : `<option value="" selected disabled>Belum ada mata kuliah yang ditugaskan</option>`;
+            document.getElementById('komti-select-mk').innerHTML = mataKuliahs.length
+                ? `<option value="">-- Pilih Mata Kuliah --</option>` + mataKuliahs.map(m => `<option value="${m.id}">${m.kode} - ${m.nama}</option>`).join('')
+                : `<option value="" selected disabled>Belum ada mata kuliah untuk periode aktif</option>`;
+            const komtiHint = document.getElementById('komti-course-empty-hint');
+            if (komtiHint) {
+                komtiHint.textContent = !activeAcademicPeriod
+                    ? 'Admin belum mengaktifkan periode akademik. Hubungi admin untuk pengaturan semester berjalan.'
+                    : 'Belum ada mata kuliah yang ditetapkan admin untuk akun Komti pada periode aktif.';
+                komtiHint.classList.toggle('hidden', currentRole !== 'komti' || mataKuliahs.length > 0);
+            }
+            const submitButton = document.getElementById('btn-submit-pengajuan');
+            if (submitButton) submitButton.disabled = availableCourses.length === 0;
             document.getElementById('input-ruangan').innerHTML = ruangans.map(r => `<option value="${r.id}">${r.kode} - ${r.nama} (Kap: ${r.kapasitas})</option>`).join('');
         }
 
@@ -1457,8 +1592,8 @@
             const courses = isLecturer ? getCoursesForCurrentUser() : mataKuliahs;
             document.getElementById('heading-mata-kuliah').textContent = isLecturer ? 'Mata Kuliah yang Diampu' : 'Daftar Mata Kuliah';
             document.getElementById('description-mata-kuliah').textContent = isLecturer
-                ? 'Daftar mata kuliah yang ditugaskan kepada akun dosen ini beserta jadwal mengajarnya.'
-                : 'Daftar mata kuliah pada katalog CLASS. Pilih semester untuk melihat jadwal perkuliahan.';
+                ? 'Hanya mata kuliah yang ditugaskan admin kepada akun dosen ini beserta jadwal mengajarnya.'
+                : `Mata kuliah kelas yang ditetapkan admin pada periode ${activeAcademicPeriod?.display_name || 'yang belum diaktifkan'}.`;
 
             const semesterSelect = document.getElementById('filter-semester-mk');
             const selectedSemester = semesterSelect.value || 'all';
@@ -1478,7 +1613,7 @@
 
             const grid = document.getElementById('mata-kuliah-grid');
             if (!visibleCourses.length) {
-                grid.innerHTML = `<div class="xl:col-span-2 bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center"><i data-lucide="book-open" class="w-8 h-8 text-slate-300 mx-auto mb-3"></i><p class="font-semibold text-slate-700">${isLecturer ? 'Belum ada mata kuliah yang ditugaskan.' : 'Belum ada mata kuliah untuk semester ini.'}</p><p class="text-sm text-slate-500 mt-1">${isLecturer ? 'Hubungi admin untuk menambahkan mata kuliah pada akun dosen.' : 'Daftar mata kuliah akan tampil setelah admin mengisi katalog dan semester.'}</p></div>`;
+                grid.innerHTML = `<div class="xl:col-span-2 bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center"><i data-lucide="book-open" class="w-8 h-8 text-slate-300 mx-auto mb-3"></i><p class="font-semibold text-slate-700">${isLecturer ? 'Belum ada mata kuliah yang ditugaskan.' : 'Belum ada mata kuliah yang ditetapkan untuk kelas ini.'}</p><p class="text-sm text-slate-500 mt-1">${isLecturer ? 'Hubungi admin untuk menetapkan mata kuliah yang diampu.' : (activeAcademicPeriod ? 'Hubungi admin agar menetapkan daftar mata kuliah Komti pada periode aktif.' : 'Admin belum mengaktifkan periode akademik. Hubungi admin untuk pengaturan semester berjalan.')}</p></div>`;
                 lucide.createIcons();
                 return;
             }
@@ -1761,8 +1896,14 @@
             document.getElementById('kalender-grid').innerHTML = ruangans.map(r => {
                 const j = aktif.filter(x => x.ruangan_id == r.id);
                 return `<div class="surface bg-white rounded-2xl border border-slate-200 p-4">
-                    <h4 class="font-bold text-sm mb-2">${r.kode} - ${r.nama}</h4>
-                    ${j.length === 0 ? `<p class="text-xs text-emerald-700 bg-emerald-50 p-2 rounded-xl text-center">Kosong</p>` : j.map(x => `<p class="text-xs bg-orange-50 text-orange-800 p-2 rounded-xl mb-1 font-semibold">${x.jam_mulai}-${x.jam_selesai} • ${x.pemohon}</p>`).join('')}
+                    <h4 class="font-bold text-sm mb-2">${r.kode} - ${r.nama}</h4>     
+            ${j.length === 0 ? `<p class="text-xs text-emerald-700 bg-emerald-50 p-2 rounded-xl text-center">Kosong</p>` : j.map(x => {
+                const mk = mataKuliahs.find(m => m.id == x.mk_id);
+                const namaMK = mk ? mk.nama : (x.mk_nama || 'Mata Kuliah');
+                return `<p class="text-xs bg-orange-50 text-orange-800 p-2 rounded-xl mb-1 font-semibold">
+                    ${x.jam_mulai}-${x.jam_selesai} • ${namaMK}
+                </p>`;
+            }).join('')}
                 </div>`;
             }).join('');
         }
@@ -2407,6 +2548,188 @@
                 showToast('Mata kuliah berhasil dihapus.');
             } catch (error) {
                 showToast(error.message || 'Mata kuliah gagal dihapus.');
+            }
+        }
+
+        function renderAdminAcademic() {
+            const activeSummary = document.getElementById('academic-active-summary');
+            if (activeAcademicPeriod) {
+                activeSummary.innerHTML = `
+                    <span class="inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">Aktif</span>
+                    <p class="mt-2 text-lg font-extrabold text-slate-900">${escapeHtml(activeAcademicPeriod.display_name)}</p>
+                    <p class="mt-1 text-xs text-slate-500">${activeAcademicPeriod.start_date ? `Mulai ${escapeHtml(activeAcademicPeriod.start_date)}` : 'Tanggal mulai belum ditentukan'}${activeAcademicPeriod.end_date ? ` · Selesai ${escapeHtml(activeAcademicPeriod.end_date)}` : ''}</p>
+                `;
+                document.getElementById('academic-year').value = activeAcademicPeriod.academic_year || '';
+                document.getElementById('academic-term').value = activeAcademicPeriod.term || 'Ganjil';
+                document.getElementById('academic-start-date').value = activeAcademicPeriod.start_date || '';
+                document.getElementById('academic-end-date').value = activeAcademicPeriod.end_date || '';
+            } else {
+                activeSummary.innerHTML = `<p class="text-sm font-semibold text-amber-700">Belum ada periode akademik aktif.</p><p class="mt-1 text-xs text-slate-500">Aktifkan tahun akademik dan semester agar penugasan Komti dapat diatur.</p>`;
+                document.getElementById('academic-year').value = '';
+                document.getElementById('academic-start-date').value = '';
+                document.getElementById('academic-end-date').value = '';
+            }
+
+            const komtiSelect = document.getElementById('academic-komti-select');
+            const currentKomtiId = komtiSelect.value;
+            const komtiUsers = extraUsers.filter(user => user.role === 'komti');
+            komtiSelect.innerHTML = `<option value="">Pilih akun Komti</option>` + komtiUsers.map(user =>
+                `<option value="${user.id}">${escapeHtml(user.name)}${user.student_number ? ` · ${escapeHtml(user.student_number)}` : ''}</option>`
+            ).join('');
+            if (komtiUsers.some(user => String(user.id) === currentKomtiId)) {
+                komtiSelect.value = currentKomtiId;
+            } else if (komtiUsers.length) {
+                komtiSelect.value = String(komtiUsers[0].id);
+            }
+
+            const saveButton = document.getElementById('btn-save-komti-courses');
+            saveButton.disabled = !activeAcademicPeriod || !komtiUsers.length;
+            onAcademicKomtiChange();
+            renderKomtiAssignmentsTable();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function onAcademicKomtiChange() {
+            const komtiId = Number(document.getElementById('academic-komti-select').value);
+            const existing = komtiAssignments.find(item => Number(item.komti_id) === komtiId);
+            academicSelectedCourseIds = existing ? (existing.course_ids || []).map(Number) : [];
+            academicCourseSearch = document.getElementById('academic-course-search')?.value.trim().toLowerCase() || '';
+            renderAcademicCourseOptions();
+            renderAcademicSelectedCourses();
+        }
+
+        function captureAcademicCourseSelections() {
+            const inputs = [...document.querySelectorAll('input[name="academic_course_ids"]')];
+            const visibleIds = inputs.map(input => Number(input.value));
+            const checkedIds = inputs.filter(input => input.checked).map(input => Number(input.value));
+            academicSelectedCourseIds = academicSelectedCourseIds.filter(id => !visibleIds.includes(Number(id)));
+            academicSelectedCourseIds = [...new Set([...academicSelectedCourseIds, ...checkedIds])];
+        }
+
+        function filterAcademicCourseOptions() {
+            captureAcademicCourseSelections();
+            academicCourseSearch = document.getElementById('academic-course-search').value.trim().toLowerCase();
+            renderAcademicCourseOptions();
+            renderAcademicSelectedCourses();
+        }
+
+        function renderAcademicCourseOptions() {
+            const list = document.getElementById('academic-course-options');
+            const query = academicCourseSearch || '';
+            const courses = mataKuliahs.filter(course =>
+                `${course.kode} ${course.nama} ${course.semester || ''} ${course.dosen || ''}`.toLowerCase().includes(query)
+            );
+            document.getElementById('academic-course-option-count').textContent = `${courses.length} ditampilkan`;
+            if (!activeAcademicPeriod) {
+                list.innerHTML = `<p class="py-6 text-center text-xs text-amber-700">Aktifkan periode akademik terlebih dahulu.</p>`;
+                return;
+            }
+            if (!document.getElementById('academic-komti-select').value) {
+                list.innerHTML = `<p class="py-6 text-center text-xs text-slate-500">Pilih akun Komti terlebih dahulu.</p>`;
+                return;
+            }
+            list.innerHTML = courses.length ? courses.map(course => {
+                const selected = academicSelectedCourseIds.includes(Number(course.id));
+                const hasLecturer = Number(course.dosen_id) > 0;
+                return `<label class="flex ${hasLecturer ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'} items-start gap-3 rounded-xl border ${selected ? 'border-violet-300 bg-violet-50' : 'border-slate-200 bg-white'} p-3 transition ${hasLecturer ? 'hover:border-violet-200 hover:bg-violet-50/50' : ''}">
+                    <input type="checkbox" name="academic_course_ids" value="${course.id}" ${selected ? 'checked' : ''} ${hasLecturer ? '' : 'disabled'} onchange="onAcademicCourseSelectionChange()" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500">
+                    <span class="min-w-0 flex-1">
+                        <span class="flex flex-wrap items-center gap-2"><span class="text-xs font-extrabold text-slate-800">${escapeHtml(course.kode)}</span><span class="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-500">Semester ${escapeHtml(course.semester || '-')}</span>${selected ? '<span class="text-[9px] font-extrabold text-violet-700">Dipilih</span>' : ''}</span>
+                        <span class="mt-1 block text-xs leading-relaxed text-slate-700">${escapeHtml(course.nama)}</span>
+                        <span class="mt-1 block text-[10px] ${hasLecturer ? 'text-slate-500' : 'font-semibold text-rose-600'}">${hasLecturer ? `Dosen: ${escapeHtml(course.dosen || '-')}` : 'Belum memiliki dosen pengampu aktif — tidak dapat ditugaskan'}</span>
+                    </span>
+                </label>`;
+            }).join('') : `<p class="py-8 text-center text-xs text-slate-500">Mata kuliah tidak ditemukan.</p>`;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function onAcademicCourseSelectionChange() {
+            captureAcademicCourseSelections();
+            const selected = academicSelectedCourseIds.map(Number);
+            document.querySelectorAll('input[name="academic_course_ids"]').forEach(input => {
+                const checked = selected.includes(Number(input.value));
+                input.checked = checked;
+                const label = input.closest('label');
+                if (label) {
+                    label.classList.toggle('border-violet-300', checked);
+                    label.classList.toggle('bg-violet-50', checked);
+                }
+            });
+            renderAcademicSelectedCourses();
+        }
+
+        function renderAcademicSelectedCourses() {
+            const selected = mataKuliahs.filter(course => academicSelectedCourseIds.includes(Number(course.id)));
+            document.getElementById('academic-selected-count').textContent = `${selected.length} dipilih`;
+            document.getElementById('academic-selected-courses').innerHTML = selected.length
+                ? selected.map(course => `<div class="flex items-start gap-2 rounded-lg bg-white px-2.5 py-2"><i data-lucide="check-circle-2" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-600"></i><span class="text-[11px] leading-relaxed text-violet-950"><strong>${escapeHtml(course.kode)}</strong> — ${escapeHtml(course.nama)}<span class="ml-1 text-violet-600">(Semester ${escapeHtml(course.semester || '-')})</span></span></div>`).join('')
+                : `<p class="text-xs text-slate-500">Belum ada mata kuliah dipilih.</p>`;
+            const saveButton = document.getElementById('btn-save-komti-courses');
+            saveButton.disabled = !activeAcademicPeriod || !document.getElementById('academic-komti-select').value;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderKomtiAssignmentsTable() {
+            const tbody = document.getElementById('table-academic-assignments');
+            if (!activeAcademicPeriod) {
+                tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">Aktifkan periode akademik untuk melihat penugasan.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = komtiAssignments.length ? komtiAssignments.map(item => `
+                <tr>
+                    <td class="px-4 py-3"><p class="font-bold text-slate-800">${escapeHtml(item.komti_name)}</p><p class="mt-0.5 text-[10px] text-slate-400">ID akun #${item.komti_id}</p></td>
+                    <td class="px-4 py-3 text-xs text-slate-600">${escapeHtml(item.student_number || '-')}</td>
+                    <td class="px-4 py-3"><div class="flex max-w-xl flex-wrap gap-1.5">${(item.courses || []).length ? item.courses.map(course => `<span class="rounded-lg bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700" title="${escapeHtml(course.name)}">${escapeHtml(course.code)}</span>`).join('') : '<span class="text-xs text-slate-400">Belum ada mata kuliah</span>'}</div><p class="mt-1 text-[10px] text-slate-400">${(item.courses || []).length} mata kuliah</p></td>
+                    <td class="px-4 py-3 text-right"><button type="button" onclick="selectAcademicKomti(${item.komti_id})" class="rounded-lg px-3 py-1.5 text-xs font-bold text-orange-700 transition hover:bg-orange-50">Atur</button></td>
+                </tr>
+            `).join('') : `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada akun Komti aktif.</td></tr>`;
+        }
+
+        function selectAcademicKomti(komtiId) {
+            document.getElementById('academic-komti-select').value = String(komtiId);
+            onAcademicKomtiChange();
+            document.getElementById('academic-komti-select').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        async function saveAcademicPeriod(event) {
+            event.preventDefault();
+            const button = event.submitter;
+            if (button) button.disabled = true;
+            try {
+                await apiRequest('/api/academic-periods/active', 'PUT', {
+                    academic_year: document.getElementById('academic-year').value.trim(),
+                    term: document.getElementById('academic-term').value,
+                    start_date: document.getElementById('academic-start-date').value || null,
+                    end_date: document.getElementById('academic-end-date').value || null
+                });
+                await loadClassState();
+                renderAdminAcademic();
+                showToast('Periode akademik berhasil diaktifkan.');
+            } catch (error) {
+                showToast(error.message || 'Periode akademik gagal disimpan.');
+            } finally {
+                if (button) button.disabled = false;
+            }
+        }
+
+        async function saveKomtiCourseAssignments() {
+            const komtiId = Number(document.getElementById('academic-komti-select').value);
+            if (!komtiId) return showToast('Pilih akun Komti terlebih dahulu.');
+            if (!activeAcademicPeriod) return showToast('Aktifkan periode akademik terlebih dahulu.');
+            const button = document.getElementById('btn-save-komti-courses');
+            button.disabled = true;
+            try {
+                await apiRequest('/api/academic-periods/assignments', 'PUT', {
+                    komti_id: komtiId,
+                    course_ids: academicSelectedCourseIds.map(Number)
+                });
+                await loadClassState();
+                renderAdminAcademic();
+                showToast('Penugasan mata kuliah Komti berhasil disimpan.');
+            } catch (error) {
+                showToast(error.message || 'Penugasan mata kuliah gagal disimpan.');
+            } finally {
+                button.disabled = false;
             }
         }
 

@@ -13,4 +13,5 @@ class Course extends Model
     public function lecturer(): BelongsTo { return $this->belongsTo(User::class, 'lecturer_id'); }
     public function bookings(): HasMany { return $this->hasMany(Booking::class); }
     public function schedules(): HasMany { return $this->hasMany(CourseSchedule::class); }
+    public function classAssignments(): HasMany { return $this->hasMany(ClassCourse::class); }
 }

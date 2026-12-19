@@ -12,6 +12,8 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth');
 Route::middleware(['auth', EnsureActiveUser::class])->prefix('api')->group(function () {
     Route::get('/session', [AuthController::class, 'session']);
     Route::get('/class-state', [ClassStateController::class, 'show']);
+    Route::put('/academic-periods/active', [ClassStateController::class, 'activateAcademicPeriod']);
+    Route::put('/academic-periods/assignments', [ClassStateController::class, 'syncKomtiCourseAssignments']);
 
     Route::post('/rooms', [ClassStateController::class, 'storeRoom']);
     Route::put('/rooms/{roomId}', [ClassStateController::class, 'updateRoom']);
