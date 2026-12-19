@@ -354,6 +354,6 @@ Tim pengembang CLASS terdiri dari tiga mahasiswa Program Studi Informatika denga
 
 | Nama | NPM | Tanggung Jawab |
 |---|---|---|
-| Lovien Najla Dhafiyah | G1A024055 | **BackEnd & Data** – Bertanggung jawab atas pengembangan logika sistem, pengelolaan database, perancangan API, serta implementasi proses dan validasi data. |
 | Judika Ebenezer Sianturi | G1A024031 | **FrontEnd & Integrasi** – Bertanggung jawab atas pengembangan antarmuka pengguna, pengaturan alur interaksi, serta integrasi antara frontend dan backend. |
+| Lovien Najla Dhafiyah | G1A024055 | **BackEnd & Data** – Bertanggung jawab atas pengembangan logika sistem, pengelolaan database, perancangan API, serta implementasi proses dan validasi data. **FrontEnd & Integrasi** – Bertanggung jawab atas pengembangan antarmuka pengguna, pengaturan alur interaksi, serta integrasi antara frontend dan backend. |
 | Tri Haiji Januarli | G1A024069 | **QA & Pengembangan** – Bertanggung jawab atas pengujian otomatis, pengembangan fitur tambahan, pengujian pengguna, serta dokumentasi dan evaluasi sistem. |
